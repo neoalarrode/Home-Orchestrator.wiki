@@ -25,6 +25,15 @@ Una regla puede apuntar a luces de dos formas, combinables en la misma zona:
 - **Encender solo al detectar presencia** / **Apagar al quedarse vacía** — cada uno se activa por separado; puedes querer solo uno de los dos.
 - **Margen antes de apagar (segundos)** — para no apagar la luz al primer segundo sin movimiento detectado.
 
+## Sensor de lux (encender/apagar según luz real)
+
+Opcional, pero soluciona un problema real de la presencia sola: sin él, la zona enciende la luz en cuanto detecta presencia, incluso en pleno día con el sol entrando a raudales. Con un **sensor de lux** (`sensor.*` que reporte iluminancia) declarado:
+
+- Con presencia, la luz **solo se enciende si además está oscuro de verdad** — por debajo del umbral que fijes en "Luz suficiente a partir de (lux)" (300 lux por defecto, un nivel típico de "bien iluminado para estar/leer").
+- Si se hace de día (o entra sol de golpe) mientras la zona sigue ocupada, la luz **se apaga sola** — no hace falta esperar a que la habitación se quede vacía.
+- Nunca decide apagar una luz que enciendes tú a mano estando ya claro — solo actúa sobre lo que la propia zona encendió.
+- Sin sensor declarado (el campo por defecto), el comportamiento es exactamente el de siempre: el encendido depende solo de la presencia.
+
 ## La curva de color/brillo
 
 Cuatro números por zona: **brillo mínimo/máximo (%)** y **color mínimo/máximo (K)** — el color en Kelvin va de cálido (números bajos, ~2700K) a frío (números altos, ~6500K). Lighting interpola entre esos límites según dónde está el sol ahora mismo, no según la hora del reloj — así una tarde nublada de invierno y una tarde despejada de verano a la misma hora se comportan distinto, siguiendo la luz real. Hay presets de partida por tipo de estancia que rellenan los 4 campos de golpe, editables después.
