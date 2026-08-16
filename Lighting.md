@@ -1,25 +1,51 @@
 # Lighting
 
-Iluminación adaptativa por zona: color y brillo siguen la posición real del sol a lo largo del día (nunca una hora de reloj fija), con encendido/apagado por presencia y reglas condicionales configurables. Mismo patrón que Climate: cada zona corre su propio `ZoneRunner`, una sola conexión WebSocket/MQTT compartida por todas.
+Iluminación adaptativa por zona: en vez de encender siempre al 100% de brillo y una temperatura de color fija, cada zona sigue una **curva** que interpola brillo y color según la posición real del sol a lo largo del día — cálido y tenue al amanecer/anochecer, frío y brillante a mediodía — sin que tengas que programar horas concretas. Se combina con encendido/apagado por presencia y reglas condicionales (por ejemplo, "si la TV está encendida, usa las luces laterales en vez del techo").
 
-## Dos vías de control
+## Primeros pasos
 
-Una regla puede referenciar luces de dos formas, no excluyentes:
+1. Instala el plugin **Lighting** y ábrelo desde el selector de plugins (icono de bombilla).
+2. Pulsa **"+ Añadir zona"**, dale un nombre (p. ej. "Salón").
+3. En "Presencia", declara al menos un sensor si quieres encendido/apagado automático — puedes dejarlo vacío si solo quieres que Lighting ajuste el color/brillo de luces que ya enciendes tú a mano.
+4. En "Curva de color/brillo", elige un preset de partida por tipo de estancia (rellena los 4 campos: brillo mín/máx, color mín/máx) o ajústalos a mano.
+5. En "Reglas condicionales", añade al menos una regla — la más simple es una sin condición ("Normal") con las luces de la zona.
+6. Guarda. La zona empieza a aplicar la curva sola en el siguiente ciclo (o de forma reactiva).
 
-- **Un `light.*` ya expuesto en HA** — nativo, o publicado por otro plugin vía MQTT Discovery (Tuya incluido). Se controla con los servicios estándar `light.turn_on`/`light.turn_off` por WebSocket, sin que Lighting necesite saber de qué marca es.
-- **Un actuador de otro plugin cargado** (hoy Tuya), referenciado como `tuya:<device_id>[:<índice>]` — controlado directamente en el mismo proceso, sin pasar por HA/MQTT. El mismo dispositivo puede seguir viéndose como `light.*` en HA (voz, Lovelace, otras automatizaciones) mientras Lighting lo controla por la vía directa.
+## Las dos formas de controlar una luz
 
-## Configuración de una zona
+Una regla puede apuntar a luces de dos formas, combinables en la misma zona:
 
-- **Nombre**.
-- **Presencia**: sensores de presencia (varios, separados por comas), qué estados cuentan como "ocupado", encender solo al detectar presencia, apagar al quedarse vacía (con margen en segundos antes de apagar).
-- **Curva de color/brillo**: brillo mínimo/máximo (%) y color mínimo/máximo (K, cálido↔frío) — la app interpola entre esos límites según la posición real del sol, no una hora fija. Hay presets de partida por tipo de estancia que rellenan los 4 campos.
-- **Reaplicar** color/brillo cada N minutos (para que una luz que se enciende a mitad de la curva reciba el valor correcto, no el de cuando se encendió).
-- **Respetar cambios manuales**: si alguien cambia brillo/color a mano, no se pisa hasta que la luz se apague y se vuelva a encender.
-- **Transición** (segundos) al cambiar brillo/color.
-- **Reglas condicionales**: lista de reglas con nombre, una condición opcional (`entity_id` + valores que la activan — por ejemplo `media_player.salon_tv` = `playing, paused`) y las luces que aplican en cada caso, cada una con su modo: color + brillo completo, solo brillo, o solo encendido/apagado. Ejemplo típico: "TV encendida" con luces laterales en vez del techo, y una regla "Normal" de respaldo sin condición.
+- **Un `light.*` ya existente en HA** — nativo, o publicado por Tuya/TP-Link vía MQTT. Se controla por los servicios estándar `light.turn_on`/`light.turn_off`; Lighting no necesita saber de qué marca es.
+- **Un actuador de Tuya directo** (`tuya:<device_id>[:índice]`) — controlado en el mismo proceso, sin pasar por Home Assistant/MQTT. El mismo dispositivo puede seguir viéndose como `light.*` en HA (para Lovelace, voz, otras automatizaciones) mientras Lighting lo controla por la vía directa — no son excluyentes.
 
-## Notas
+## Presencia
 
-- El brillo/color en vivo de cada luz se puede ajustar manualmente desde el propio dashboard, sin salir a la app del fabricante.
-- Las reglas se evalúan en orden — la primera cuya condición se cumpla gana; una regla sin condición sirve de "por defecto" al final de la lista.
+- **Sensores de presencia** — uno o varios `binary_sensor.*` (o cualquier entidad), separados por comas.
+- **Estados que cuentan como "ocupado"** — por defecto suele bastar con `on`, pero puedes ampliarlo (p. ej. `on, home, playing, open` para cubrir sensores de tipo distinto en la misma zona).
+- **Encender solo al detectar presencia** / **Apagar al quedarse vacía** — cada uno se activa por separado; puedes querer solo uno de los dos.
+- **Margen antes de apagar (segundos)** — para no apagar la luz al primer segundo sin movimiento detectado.
+
+## La curva de color/brillo
+
+Cuatro números por zona: **brillo mínimo/máximo (%)** y **color mínimo/máximo (K)** — el color en Kelvin va de cálido (números bajos, ~2700K) a frío (números altos, ~6500K). Lighting interpola entre esos límites según dónde está el sol ahora mismo, no según la hora del reloj — así una tarde nublada de invierno y una tarde despejada de verano a la misma hora se comportan distinto, siguiendo la luz real. Hay presets de partida por tipo de estancia que rellenan los 4 campos de golpe, editables después.
+
+- **Reaplicar cada N minutos** — para que una luz que se enciende a media curva (por ejemplo a las 16:00) reciba el valor correcto de ese momento, no el de cuando arrancó Lighting.
+- **Respetar cambios manuales** — si alguien cambia el brillo/color a mano desde la app del fabricante o Lovelace, Lighting no lo pisa hasta que la luz se apague y se vuelva a encender.
+- **Transición (segundos)** — suaviza el cambio de brillo/color en vez de saltar de golpe.
+
+## Reglas condicionales
+
+Cada zona tiene una lista de reglas, evaluadas en orden — la primera cuya condición se cumpla es la que se aplica ese momento:
+
+- **Nombre** — solo para identificarla.
+- **Condición** (opcional) — una entidad y los valores que la activan, por ejemplo `media_player.salon_tv` = `playing, paused`.
+- **Luces afectadas**, cada una con su modo:
+  - **Color + brillo** — aplica la curva completa.
+  - **Solo brillo** — respeta el color que ya tenga la luz, solo ajusta brillo.
+  - **Solo encendido/apagado** — no toca color ni brillo, solo enciende/apaga.
+
+Ejemplo típico: una regla "TV encendida" (condición: `media_player.salon_tv` en `playing`) que apunta a las luces laterales en modo "solo encendido", y una regla "Normal" sin condición al final que apunta al techo con "color + brillo" — así, viendo la tele, se usan las laterales; el resto del tiempo, el techo con la curva normal.
+
+## Control manual desde el dashboard
+
+Además de las reglas automáticas, el propio panel de Lighting deja ajustar brillo/color en vivo de cualquier luz de la zona, sin salir a la app del fabricante — útil para probar valores antes de fijarlos en una regla.

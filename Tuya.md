@@ -1,21 +1,45 @@
 # Tuya
 
-Puente de ingesta puro para dispositivos Tuya-por-LAN — sin lógica de decisión propia (esa vive en quien consuma los dispositivos: hoy Climate y Lighting). Habla el protocolo Tuya-por-LAN directamente (cifrado AES-ECB con la `local_key` propia de cada dispositivo — requisito real del protocolo, no una elección de este proyecto), sin depender de la nube de Tuya para el control del día a día.
+Puente de ingesta puro para dispositivos que hablan el protocolo **Tuya-por-LAN** (la mayoría de enchufes/luces/climatizadores "genéricos" que se controlan desde apps como Smart Life o Tuya Smart) — sin lógica de decisión propia: quien decide qué hacer con el dispositivo es Climate o Lighting, o tú mismo desde Home Assistant si lo expones por MQTT. Habla directamente con el dispositivo en tu LAN, sin pasar por la nube de Tuya para el control del día a día — la nube solo se usa, opcionalmente, para RESOLVER las credenciales de emparejamiento la primera vez.
 
-## Dos usos, no excluyentes
+## Para qué sirve
 
-- **Consumo interno**: otro plugin (Climate, Lighting) pide un handle al dispositivo y lo controla en el mismo proceso, sin pasar por Home Assistant.
-- **Exposición a HA por MQTT Discovery**: opcional, por dispositivo — aparece como una entidad nativa más en HA.
+- **Consumo interno**: Climate o Lighting piden un "handle" al dispositivo y lo controlan directamente, en el mismo proceso — sin ida y vuelta por Home Assistant.
+- **Exposición a HA por MQTT** (opcional, marcable por dispositivo): aparece como una entidad nativa más en Home Assistant, para usarlo en tus propias automatizaciones o Lovelace.
 
-## Dar de alta un dispositivo
+## Antes de empezar: qué necesitas
 
-Necesitas tres datos por dispositivo: **Device ID**, **dirección IP en la LAN** y **local key** (el secreto de emparejamiento — Tuya no lo expone en la app oficial sin más). Dos caminos:
+Para dar de alta un dispositivo Tuya hacen falta tres datos técnicos que la app de Tuya **no te enseña directamente**: el **Device ID**, la **IP en tu LAN** y la **local key** (el secreto de emparejamiento). Hay dos caminos para conseguirlos:
 
-1. **Manual**: si ya tienes esos tres datos (por ejemplo de una extracción previa), rellenas el formulario tú mismo, más un **perfil de dispositivo** en YAML declarativo (qué DP de Tuya es el switch, la temperatura actual, el objetivo...).
-2. **Descubrimiento + cuenta vinculada** (recomendado): vinculas una cuenta de desarrollador de Tuya IoT Platform (Región, Access ID, Access Secret — nunca la cuenta de la app normal). La app escucha pasivamente los broadcasts UDP de tu LAN (puertos 6666/6667/7000) y lista lo que ve. Para cada dispositivo detectado, pulsas "Resolver" — la app consulta la nube de Tuya con tu cuenta vinculada para traer la `local_key` y el esquema DP reales, y genera un perfil de partida que revisas/editas en el formulario de siempre antes de guardar. Nada se conecta ni persiste hasta que confirmas.
+### Camino recomendado: vincular tu cuenta de Tuya IoT Platform
 
-## Notas de seguridad
+Esto es gratis y no tiene nada que ver con tu email/contraseña normal de la app Tuya/Smart Life — es una cuenta de *desarrollador*, separada.
 
-- El descubrimiento es pasivo — nunca añade nada por su cuenta, solo enseña lo que ha visto en la LAN.
-- La cuenta de Tuya IoT Platform vinculada solo se usa para resolver `local_key`/esquema; el control del día a día es 100% LAN, sin ida y vuelta a la nube.
-- AES-ECB con clave fija/por dispositivo es un requisito real del protocolo Tuya-por-LAN (mismo enfoque que `tinytuya`, la referencia de facto de la comunidad) — no un algoritmo elegido por este proyecto.
+1. Crea una cuenta en [iot.tuya.com](https://iot.tuya.com) (Tuya IoT Platform) y crea un proyecto ("Cloud Development", tipo "Smart Home").
+2. Vincula tu cuenta normal de la app (la que usas en el móvil) a ese proyecto — Tuya te guía en su propio panel para esto ("Link Tuya App Account").
+3. Del proyecto, apunta el **Access ID/Client ID** y el **Access Secret/Client Secret**, y tu **Región** (eu, us, cn...).
+4. En Home Orchestrator, pestaña **Cuenta** del plugin Tuya, rellena Región + Access ID + Access Secret y guarda.
+5. Pulsa **"Buscar dispositivos"** — la app escucha pasivamente lo que tus dispositivos Tuya emiten por broadcast en tu LAN (no hace falta que hagas nada en cada dispositivo) y los lista.
+6. Para cada dispositivo detectado, pulsa **"Resolver"** — la app consulta tu cuenta vinculada para traer la `local_key` real y el esquema de datos del dispositivo, y te prepara un perfil de partida.
+7. Revisa el formulario (ya rellenado) y pulsa **"Añadir"** — nada se conecta hasta este paso.
+
+### Camino manual (si ya tienes los tres datos)
+
+Si ya extrajiste Device ID/IP/local key por otra vía, puedes rellenar el formulario "+ Añadir dispositivo" a mano, más un **perfil YAML** describiendo qué "DP" (data point) de Tuya es cada cosa:
+
+```yaml
+name: Mi termostato
+climates:
+  - name: Clima
+    switch_dp: 1
+    current_temp_dp: 3
+    target_temp_dp: 2
+```
+
+Esto es solo para casos avanzados — para la mayoría, el camino de descubrimiento + cuenta vinculada es mucho más simple y no requiere saber nada de DPs.
+
+## Notas de seguridad y del protocolo
+
+- El descubrimiento es **pasivo** — solo escucha lo que tus dispositivos ya emiten por tu propia red, nunca se conecta a nada por su cuenta ni añade nada sin que tú pulses "Añadir".
+- La cuenta de Tuya IoT Platform vinculada se usa solo para RESOLVER credenciales — una vez el dispositivo está dado de alta, el control del día a día es 100% por tu LAN, sin ida y vuelta a la nube de Tuya.
+- El cifrado del protocolo (AES en modo ECB, con la `local_key` propia de cada dispositivo) es un requisito real del propio protocolo Tuya-por-LAN — no una decisión de diseño de este proyecto. Es el mismo enfoque que usa `tinytuya`, la librería de referencia de la comunidad para este mismo protocolo.

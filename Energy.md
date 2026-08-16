@@ -53,7 +53,17 @@ Si tienes una batería EcoFlow (familia STREAM), no hace falta declarar ningún 
 
 **Nota técnica**: el control de carga/descarga usa el mismo modelo de "tarea programada" que la app EcoFlow oficial (activar/desactivar, límite de potencia, SOC objetivo) — un comando que EcoFlow no documenta en su API pública pero que se ha verificado que funciona de forma fiable. Si tienes varias unidades EcoFlow enlazadas (sistema BKW), los comandos se mandan siempre al dispositivo "principal" del grupo, que la app resuelve sola.
 
-**Paneles conectados directo a la batería (puertos MPPT)**: si tu batería EcoFlow está en modo Bluetooth o Híbrido (con el [Puente BLE](https://github.com/neoalarrode/Battery-Orchestrator-BLE-Bridge) v0.2.2+ instalado), puedes dar de alta sus puertos MPPT como paneles solares desde **Configuración → Solar → "+ Añadir panel / array solar" → Origen: "Puerto MPPT de una batería EcoFlow"**: elige la batería, pulsa "Buscar puertos MPPT" y añade el/los puerto(s) que quieras (1 a 4 según el modelo — Max, Ultra, Pro, AC Pro, Microinverter... cada uno con los que tenga). Como cada puerto se añade por separado, una misma batería con paneles de zonas u orientaciones distintas puede tener varios paneles declarados. No hace falta ningún sensor de Home Assistant: la potencia instantánea se lee sola del puente, y quedan marcados automáticamente como "conectado directo a batería" (ver "Tipo de instalación por panel/string" más abajo) — se descuentan de lo que la app pide por AC al resto de baterías, para no duplicar.
+### Modo Bluetooth / Híbrido (sin depender de la nube)
+
+Como alternativa (o complemento) al modo Cloud de arriba, cada batería EcoFlow tiene un selector de **origen de control**:
+
+- **Cloud** — lo descrito arriba, vía API de EcoFlow.
+- **Bluetooth** — control 100% local, sin tocar la nube en ningún momento. Necesita el add-on separado [Puente BLE](BLE-Bridge) instalado en tu Home Assistant.
+- **Híbrido** — prueba Bluetooth primero (más preciso, por unidad); si no responde, cae solo al agregado de Cloud. El equilibrio recomendado si tienes el puente instalado: no depende del todo de la nube, pero tampoco se queda sin datos si el Bluetooth falla un momento.
+
+Ver la página del [Puente BLE](BLE-Bridge) para la instalación y el detalle completo — es un add-on y un repositorio aparte de Home Orchestrator, necesario solo para estos dos modos.
+
+**Paneles conectados directo a la batería (puertos MPPT)**: si tu batería EcoFlow está en modo Bluetooth o Híbrido (con el [Puente BLE](BLE-Bridge) v0.2.2+ instalado), puedes dar de alta sus puertos MPPT como paneles solares desde **Configuración → Solar → "+ Añadir panel / array solar" → Origen: "Puerto MPPT de una batería EcoFlow"**: elige la batería, pulsa "Buscar puertos MPPT" y añade el/los puerto(s) que quieras (1 a 4 según el modelo — Max, Ultra, Pro, AC Pro, Microinverter... cada uno con los que tenga). Como cada puerto se añade por separado, una misma batería con paneles de zonas u orientaciones distintas puede tener varios paneles declarados. No hace falta ningún sensor de Home Assistant: la potencia instantánea se lee sola del puente, y quedan marcados automáticamente como "conectado directo a batería" (ver "Tipo de instalación por panel/string" más abajo) — se descuentan de lo que la app pide por AC al resto de baterías, para no duplicar.
 
 ## Tipo de instalación por panel/string
 
